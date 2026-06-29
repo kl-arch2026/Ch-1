@@ -1,0 +1,231 @@
+import React, { useState, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { RotateCcw, Check, X, Trophy, PartyPopper, Lightbulb } from 'lucide-react';
+
+const SENTENCES = [
+  { id: 'snacks',  phrase: 'prepare snacks',           before: 'Before the party, we need to', after: 'for all the hungry children.' },
+  { id: 'gifts',   phrase: 'wrap gifts',               before: 'We will',                      after: 'with colourful paper and ribbons.' },
+  { id: 'books',   phrase: 'collect old books',        before: "Let's",                        after: 'and donate them to the library.' },
+  { id: 'oldtoys', phrase: 'collect old toys',         before: 'We can',                       after: "that we don't play with anymore." },
+  { id: 'clothes', phrase: 'collect old clothes',      before: 'Please',                       after: 'that no longer fit you.' },
+  { id: 'paint',   phrase: 'paint the bookshelves',    before: 'The wood looks old, so we should', after: 'a bright new colour.' },
+  { id: 'floor',   phrase: 'clean the floor',          before: 'After lunch, someone needs to', after: 'with a mop.' },
+  { id: 'tables',  phrase: 'clean the tables',         before: 'We must',                      after: 'before the children draw.' },
+  { id: 'tidy',    phrase: 'tidy up the toys',         before: 'When playtime is over, please', after: 'and put them in the box.' },
+  { id: 'play',    phrase: 'play games',               before: 'The kids love to',             after: 'like hide-and-seek and tag.' },
+  { id: 'visit',   phrase: "visit a children's centre", before: 'On Saturday, our class will',  after: 'to help out.' },
+];
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export default function SentenceFillGame() {
+  const [bank, setBank] = useState(() => shuffle(SENTENCES.map(s => s.id)));
+  const [filled, setFilled] = useState({});        // sentenceId -> phraseId
+  const [selectedWord, setSelectedWord] = useState(null);
+  const [draggedWord, setDraggedWord] = useState(null);
+  const [hoverGap, setHoverGap] = useState(null);
+  const [wrongGap, setWrongGap] = useState(null);
+  const [attempts, setAttempts] = useState(0);
+
+  const phraseOf = (id) => SENTENCES.find(s => s.id === id).phrase;
+  const total = SENTENCES.length;
+  const done = Object.keys(filled).length;
+  const complete = done === total;
+
+  const tryPlace = useCallback((wordId, gapId) => {
+    if (!wordId || filled[gapId]) return;
+    setAttempts(a => a + 1);
+    if (wordId === gapId) {
+      setFilled(f => ({ ...f, [gapId]: wordId }));
+      setBank(b => b.filter(w => w !== wordId));
+      setSelectedWord(null);
+    } else {
+      setWrongGap(gapId);
+      setTimeout(() => setWrongGap(null), 600);
+      setSelectedWord(null);
+    }
+  }, [filled]);
+
+  const handleGapClick = (gapId) => {
+    if (filled[gapId]) return;
+    if (selectedWord) tryPlace(selectedWord, gapId);
+  };
+
+  const reset = () => {
+    setBank(shuffle(SENTENCES.map(s => s.id)));
+    setFilled({});
+    setSelectedWord(null);
+    setDraggedWord(null);
+    setHoverGap(null);
+    setWrongGap(null);
+    setAttempts(0);
+  };
+
+  return (
+    <div className="min-h-screen w-full bg-gradient-to-br from-sky-50 via-indigo-50 to-purple-50 p-4 sm:p-6">
+      <div className="mx-auto max-w-4xl">
+        {/* Header */}
+        <div className="text-center mb-5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-indigo-700 flex items-center justify-center gap-2">
+            <PartyPopper className="w-7 h-7 text-pink-500" />
+            Helping Hands — Fill the Sentence
+          </h1>
+          <p className="text-slate-500 mt-1 text-sm sm:text-base flex items-center justify-center gap-1">
+            <Lightbulb className="w-4 h-4 text-amber-400" />
+            Drag a phrase into the gap — or tap a word, then tap a blank.
+          </p>
+        </div>
+
+        {/* Progress */}
+        <div className="mb-5">
+          <div className="flex justify-between text-sm font-semibold text-slate-600 mb-1">
+            <span>Completed: {done}/{total}</span>
+            <span>Tries: {attempts}</span>
+          </div>
+          <div className="w-full h-3 bg-white rounded-full overflow-hidden shadow-inner">
+            <motion.div
+              className="h-full bg-gradient-to-r from-emerald-400 to-indigo-500"
+              initial={{ width: 0 }}
+              animate={{ width: `${(done / total) * 100}%` }}
+              transition={{ type: 'spring', stiffness: 120, damping: 20 }}
+            />
+          </div>
+        </div>
+
+        {/* Word bank */}
+        <div className="bg-white/80 backdrop-blur rounded-2xl p-4 shadow-sm border border-slate-100 mb-6 sticky top-2 z-10">
+          <h2 className="text-xs font-bold text-slate-400 mb-3 uppercase tracking-wide">Word Bank</h2>
+          {bank.length === 0 ? (
+            <p className="text-center text-slate-400 py-2">All phrases used! 🎉</p>
+          ) : (
+            <div className="flex flex-wrap gap-2 sm:gap-3">
+              <AnimatePresence>
+                {bank.map(id => {
+                  const isSel = selectedWord === id;
+                  return (
+                    <motion.button
+                      key={id}
+                      layout
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.5 }}
+                      draggable
+                      onDragStart={() => setDraggedWord(id)}
+                      onDragEnd={() => setDraggedWord(null)}
+                      onClick={() => setSelectedWord(isSel ? null : id)}
+                      className={`px-3 py-2 rounded-xl text-sm sm:text-base font-semibold border-2 cursor-grab active:cursor-grabbing transition-all
+                        ${isSel
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg scale-105'
+                          : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100'}`}
+                    >
+                      {phraseOf(id)}
+                    </motion.button>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+          )}
+        </div>
+
+        {/* Sentences */}
+        <div className="space-y-3">
+          {SENTENCES.map((s, idx) => {
+            const isFilled = !!filled[s.id];
+            const isWrong = wrongGap === s.id;
+            const isHover = hoverGap === s.id;
+            return (
+              <div
+                key={s.id}
+                className="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-100 flex items-center gap-3"
+              >
+                <span className="shrink-0 w-7 h-7 rounded-full bg-indigo-100 text-indigo-600 font-bold text-sm flex items-center justify-center">
+                  {idx + 1}
+                </span>
+                <p className="text-slate-700 text-sm sm:text-base leading-relaxed flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <span>{s.before}</span>
+
+                  <motion.span
+                    onClick={() => handleGapClick(s.id)}
+                    onDragOver={(e) => { e.preventDefault(); setHoverGap(s.id); }}
+                    onDragLeave={() => setHoverGap(null)}
+                    onDrop={(e) => { e.preventDefault(); setHoverGap(null); tryPlace(draggedWord, s.id); }}
+                    animate={isWrong ? { x: [0, -6, 6, -6, 6, 0] } : {}}
+                    transition={{ duration: 0.5 }}
+                    className={`inline-flex items-center justify-center min-w-32 px-3 py-1 rounded-lg font-bold text-center align-middle transition-all
+                      ${isFilled
+                        ? 'bg-emerald-100 text-emerald-700 border-2 border-emerald-300'
+                        : isHover
+                          ? 'bg-indigo-100 border-2 border-indigo-400 text-indigo-500'
+                          : selectedWord
+                            ? 'bg-amber-50 border-2 border-dashed border-amber-400 text-amber-500 cursor-pointer'
+                            : 'bg-slate-50 border-2 border-dashed border-slate-300 text-slate-300'}`}
+                  >
+                    {isFilled
+                      ? <span className="flex items-center gap-1"><Check className="w-4 h-4" />{phraseOf(filled[s.id])}</span>
+                      : isWrong
+                        ? <span className="flex items-center gap-1 text-rose-500"><X className="w-4 h-4" />try again</span>
+                        : '_______'}
+                  </motion.span>
+
+                  <span>{s.after}</span>
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Controls */}
+        <div className="flex justify-center mt-6">
+          <button
+            onClick={reset}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 text-white font-semibold hover:bg-slate-700 active:scale-95 transition shadow"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Restart Game
+          </button>
+        </div>
+      </div>
+
+      {/* Win overlay */}
+      <AnimatePresence>
+        {complete && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.7, y: 30 }} animate={{ scale: 1, y: 0 }}
+              className="bg-white rounded-3xl p-8 text-center max-w-sm w-full shadow-2xl"
+            >
+              <motion.div
+                animate={{ rotate: [0, -10, 10, -10, 0] }}
+                transition={{ repeat: Infinity, duration: 1.5 }}
+                className="inline-block"
+              >
+                <Trophy className="w-16 h-16 text-amber-400 mx-auto" />
+              </motion.div>
+              <h2 className="text-2xl font-extrabold text-indigo-700 mt-3">Excellent work!</h2>
+              <p className="text-slate-500 mt-2">
+                You completed all {total} sentences in <span className="font-bold text-indigo-600">{attempts}</span> tries.
+              </p>
+              <button
+                onClick={reset}
+                className="mt-5 flex items-center gap-2 mx-auto px-6 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 active:scale-95 transition"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Play Again
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
